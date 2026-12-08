@@ -13,10 +13,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  semgrep:
+    # static analysis of Deen's own code; findings are reported, not blocking
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Semgrep
+        run: |
+          pip install semgrep
+          semgrep scan --config p/kotlin --config p/secrets --metrics=off \
+            tool/src sdk/client/src/main/kotlin/com/thelightphone/sdk/device
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
         with:
