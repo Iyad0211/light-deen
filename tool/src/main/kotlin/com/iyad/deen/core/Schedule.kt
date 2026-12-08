@@ -61,7 +61,7 @@ fun buildAlerts(s: DeenSettings, now: Instant = Instant.now(), zone: ZoneId = Zo
                 PlannedAlert(
                     alertId(AlertKind.Prayer, prayer, at), at,
                     "${prayer.english} · ${formatClock(t, zone)}",
-                    "حان الآن موعد صلاة ${prayer.arabic.removePrefix("ال")}",
+                    "حان الآن موعد صلاة ${prayer.arabic}",
                 )
             }
             if (s.reminderMinutes > 0 && prayer.isSalah) {
