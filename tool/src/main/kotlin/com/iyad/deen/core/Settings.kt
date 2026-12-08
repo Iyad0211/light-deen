@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -33,6 +34,10 @@ data class DeenSettings(
     val showTranslation: Boolean = false,
     val lastSurah: Int = 0,
     val lastAyah: Int = 0,
+    /** alert ids the user cleared from the Notifications section */
+    val dismissedAlerts: Set<String> = emptySet(),
+    /** upcoming alert ids the user chose to skip */
+    val skippedAlerts: Set<String> = emptySet(),
 ) {
     val effectiveMethod: CalculationMethod get() = method ?: defaultMethodFor(place?.countryCode)
 
@@ -69,6 +74,8 @@ object SettingsStore {
     private val TRANS = booleanPreferencesKey("show_translation")
     private val LAST_S = intPreferencesKey("last_surah")
     private val LAST_A = intPreferencesKey("last_ayah")
+    private val DISMISSED = stringSetPreferencesKey("dismissed_alerts")
+    private val SKIPPED = stringSetPreferencesKey("skipped_alerts")
 
     fun read(p: Preferences): DeenSettings {
         val d = DeenSettings()
@@ -97,6 +104,8 @@ object SettingsStore {
             showTranslation = p[TRANS] ?: d.showTranslation,
             lastSurah = p[LAST_S] ?: 0,
             lastAyah = p[LAST_A] ?: 0,
+            dismissedAlerts = p[DISMISSED] ?: emptySet(),
+            skippedAlerts = p[SKIPPED] ?: emptySet(),
         )
     }
 
@@ -125,5 +134,14 @@ object SettingsStore {
         fun readerFontSize(v: Int) { p[RSIZE] = v }
         fun showTranslation(v: Boolean) { p[TRANS] = v }
         fun lastRead(surah: Int, ayah: Int) { p[LAST_S] = surah; p[LAST_A] = ayah }
+        fun dismissAlerts(ids: Collection<String>) { p[DISMISSED] = prune((p[DISMISSED] ?: emptySet()) + ids) }
+        fun skipAlert(id: String) { p[SKIPPED] = prune((p[SKIPPED] ?: emptySet()) + id) }
+        fun unskipAlert(id: String) { p[SKIPPED] = (p[SKIPPED] ?: emptySet()) - id }
+
+        /** Keeps only ids of the last week; alert ids end in their time, in epoch minutes. */
+        private fun prune(ids: Set<String>): Set<String> {
+            val cutoff = System.currentTimeMillis() / 60_000 - 7 * 24 * 60
+            return ids.filterTo(HashSet()) { (it.substringAfterLast(':').toLongOrNull() ?: 0) > cutoff }
+        }
     }
 }

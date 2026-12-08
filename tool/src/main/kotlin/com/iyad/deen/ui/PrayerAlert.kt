@@ -18,6 +18,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.sp
 import com.iyad.deen.core.AlertKind
+import com.iyad.deen.core.Bookmarks
+import com.thelightphone.toolmanager.ClientLeafNode
+import com.thelightphone.toolmanager.ClientToolManifest
+import com.thelightphone.toolmanager.FileBrowserSpec
 import com.iyad.deen.core.SettingsStore
 import com.iyad.deen.core.prayerOf
 import com.thelightphone.sdk.EntryPoint
@@ -70,6 +74,24 @@ object DeenEntryPoint : LightEntryPoint {
         // A prayer alert is about one moment: never deliver it again after a reboot.
         return true
     }
+
+    /**
+     * LightOS 6.10 Tool Manager / Dashboard Live Connection: the Quran bookmarks file can be
+     * viewed, downloaded or replaced from a computer, and LightOS can include it in cloud backups.
+     */
+    override fun getToolManagerManifest(): ClientToolManifest = ClientToolManifest(
+        title = "Deen",
+        roots = listOf(
+            ClientLeafNode(
+                FileBrowserSpec(
+                    label = "Quran bookmarks",
+                    path = Bookmarks.DIR,
+                    headerText = "quran-bookmarks.txt holds one surah:ayah per line.",
+                ),
+                canBeBackedUp = true,
+            ),
+        ),
+    )
 }
 
 /** If no one closes an alert, stop LightOS bringing Deen back after this long. */

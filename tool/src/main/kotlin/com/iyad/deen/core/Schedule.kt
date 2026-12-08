@@ -93,7 +93,8 @@ fun buildAlerts(s: DeenSettings, now: Instant = Instant.now(), zone: ZoneId = Zo
  */
 suspend fun refreshAlerts(ctx: SealedLightContext) {
     val n = ctx.notifications
-    val wanted = buildAlerts(SettingsStore.get(ctx.dataStore))
+    val settings = SettingsStore.get(ctx.dataStore)
+    val wanted = buildAlerts(settings).filter { it.id !in settings.skippedAlerts }
     val wantedIds = wanted.mapTo(HashSet()) { it.id }
     val scheduled = n.scheduledAlertIds.value
     // a test alert is left alone; everything else of ours that isn't wanted any more goes
@@ -121,6 +122,16 @@ suspend fun clearStaleAlerts(ctx: SealedLightContext, showingId: String? = com.i
         .filter { it.atMillis < now - 15 * 60_000L && it.id != showingId }
         .forEach { ctx.notifications.cancel(it.id) }
 }
+
+/** Alerts that have already gone off in the last day and that the user hasn't cleared, newest first. */
+fun recentAlerts(s: DeenSettings, now: Long = System.currentTimeMillis()): List<PlannedAlert> =
+    buildAlerts(s, Instant.ofEpochMilli(now - 24 * 3_600_000L))
+        .filter { it.atMillis <= now && it.id !in s.dismissedAlerts && it.id !in s.skippedAlerts }
+        .sortedByDescending { it.atMillis }
+
+/** Alerts still to come in the next two days (skipped ones included, so they can be restored). */
+fun upcomingAlerts(s: DeenSettings, now: Long = System.currentTimeMillis()): List<PlannedAlert> =
+    buildAlerts(s, Instant.ofEpochMilli(now)).filter { it.atMillis <= now + 48 * 3_600_000L }
 
 /** Fires an alert a few seconds from now, so the user can see and hear what one looks like. */
 fun scheduleTestAlert(ctx: SealedLightContext, inSeconds: Int = 10) {

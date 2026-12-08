@@ -24,6 +24,7 @@ import com.iyad.deen.core.clearStaleAlerts
 import com.iyad.deen.core.ensureRefreshJob
 import com.iyad.deen.core.formatClock
 import com.iyad.deen.core.localDayTimes
+import com.iyad.deen.core.recentAlerts
 import com.iyad.deen.core.refreshAlerts
 import com.iyad.deen.core.upcomingPrayers
 import com.iyad.deen.ui.CenteredMessage
@@ -205,6 +206,11 @@ class HomeScreen(sealedActivity: SealedLightActivity) : DeenBaseScreen<HomeViewM
                 ) { navigateTo(::QuranIndexScreen) }
                 MenuRow("Morning azkar") { navigateTo({ a -> AzkarScreen(a, morning = true) }) }
                 MenuRow("Evening azkar") { navigateTo({ a -> AzkarScreen(a, morning = false) }) }
+                val unread = recentAlerts(settings, now.toEpochMilli()).size
+                MenuRow(
+                    if (unread > 0) "Notifications *" else "Notifications",
+                    detail = if (unread > 0) "$unread to clear" else null,
+                ) { navigateTo(::NotificationsScreen) }
                 MenuRow("Settings") { navigateTo(::SettingsScreen) }
             }
         }

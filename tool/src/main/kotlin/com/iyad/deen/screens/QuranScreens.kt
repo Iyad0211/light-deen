@@ -32,7 +32,11 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewModelScope
+import com.iyad.deen.core.Bookmark
+import com.iyad.deen.core.Bookmarks
 import com.iyad.deen.core.Content
+import com.iyad.deen.core.resolveGoTo
+import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.iyad.deen.core.JUZ_STARTS
 import com.iyad.deen.core.ReaderTheme
 import com.iyad.deen.core.SettingsStore
@@ -76,11 +80,44 @@ fun readerColors(t: ReaderTheme): LightColors = when (t) {
 
 open class QuranViewModel(ctx: SealedLightContext) : PlaceViewModel(ctx) {
     val quran = MutableStateFlow<List<Surah>?>(null)
+    val bookmarks = MutableStateFlow<List<Bookmark>>(emptyList())
 
     init {
         viewModelScope.launch {
             quran.value = withContext(Dispatchers.IO) { Content.quran(ctx::readAsset) }
         }
+        reloadBookmarks()
+    }
+
+    override fun onScreenShow(screen: com.thelightphone.sdk.SimpleLightScreen<Unit>) {
+        super.onScreenShow(screen)
+        reloadBookmarks()
+    }
+
+    /** Re-read: the file may have been edited from the Tool Manager or restored from a backup. */
+    fun reloadBookmarks() {
+        viewModelScope.launch {
+            bookmarks.value = withContext(Dispatchers.IO) { runCatching { Bookmarks.read(ctx.fileShare) }.getOrDefault(emptyList()) }
+        }
+    }
+
+    fun toggleBookmark(b: Bookmark) {
+        val next = if (b in bookmarks.value) bookmarks.value - b else bookmarks.value + b
+        bookmarks.value = next
+        viewModelScope.launch(Dispatchers.IO) { runCatching { Bookmarks.write(ctx.fileShare, next) } }
+    }
+}
+
+/** Opens the keyboard for a "Go to" query and hands back where it points. */
+fun com.thelightphone.sdk.SimpleLightScreen<*>.askGoTo(quran: List<Surah>, onFound: (Bookmark) -> Unit) {
+    editText(
+        title = "Go to: 2:255, 36 or a surah name",
+        text = "",
+        singleLine = true,
+        autoCapitalize = false,
+        submitLabel = "GO",
+    ) { result ->
+        if (result is LightTextEditResult.Submitted) resolveGoTo(result.text, quran)?.let(onFound)
     }
 }
 
@@ -95,6 +132,7 @@ class QuranIndexScreen(sealedActivity: SealedLightActivity) :
     override fun Body() {
         val quran by viewModel.quran.collectAsState()
         val s by viewModel.settings.collectAsState()
+        val bookmarks by viewModel.bookmarks.collectAsState()
         var byJuz by remember { mutableStateOf(false) }
 
         DeenScreen(
@@ -108,6 +146,11 @@ class QuranIndexScreen(sealedActivity: SealedLightActivity) :
                 return@DeenScreen
             }
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                item {
+                    IndexRow(title = "Go to…", detail = "Surah:ayah, number or name", arabic = "") {
+                        askGoTo(list) { open(it.surah, it.ayah) }
+                    }
+                }
                 val last = s?.takeIf { it.lastSurah in 1..114 }
                 if (last != null) {
                     item {
@@ -118,6 +161,19 @@ class QuranIndexScreen(sealedActivity: SealedLightActivity) :
                             arabic = su.arabicName,
                         ) { open(last.lastSurah, last.lastAyah) }
                     }
+                }
+                val marks = bookmarks.filter { it.surah in 1..list.size }
+                if (marks.isNotEmpty()) {
+                    item { SectionLabel("Bookmarks") }
+                    itemsIndexed(marks.reversed()) { _, b ->
+                        val su = list[b.surah - 1]
+                        IndexRow(
+                            title = "${su.transliteration} ${b.surah}:${b.ayah}",
+                            detail = "Bookmark · ${su.english}",
+                            arabic = su.arabicName,
+                        ) { open(b.surah, b.ayah) }
+                    }
+                    item { SectionLabel(if (byJuz) "Juz" else "Surahs") }
                 }
                 if (byJuz) {
                     itemsIndexed(JUZ_STARTS) { i, (sn, an) ->
@@ -191,6 +247,8 @@ class QuranReaderScreen(
         var surahNo by remember { mutableStateOf(startSurah) }
         var jumpTo by remember { mutableStateOf(startAyah) }
         var showOptions by remember { mutableStateOf(false) }
+        var jumpToken by remember { mutableStateOf(0) }
+        val bookmarks by viewModel.bookmarks.collectAsState()
 
         val settings = s
         val list = quran
@@ -209,11 +267,24 @@ class QuranReaderScreen(
                     rightButton = LightBarButton.Text("Aa", onClick = { showOptions = !showOptions }),
                 )
                 if (showOptions && settings != null) {
+                    val here = Bookmark(surahNo, jumpTo.coerceAtLeast(1))
                     ReaderOptions(
                         theme = theme,
                         size = settings.readerFontSize,
                         onTheme = { t -> viewModel.update({ readerTheme(t) }) },
                         onSize = { v -> viewModel.update({ readerFontSize(v.coerceIn(18, 56)) }) },
+                        bookmarkLabel = if (here in bookmarks) "Remove bookmark ${here.surah}:${here.ayah}" else "Bookmark ${here.surah}:${here.ayah}",
+                        onBookmark = { viewModel.toggleBookmark(here) },
+                        onGoTo = {
+                            list?.let { q ->
+                                askGoTo(q) { b ->
+                                    jumpTo = b.ayah
+                                    surahNo = b.surah
+                                    jumpToken++
+                                    showOptions = false
+                                }
+                            }
+                        },
                     )
                 }
                 if (surah == null || settings == null) {
@@ -226,7 +297,7 @@ class QuranReaderScreen(
                 // paragraphs only so very long surahs stay smooth to scroll.
                 // items: 0 = header, 1..chunks = text, last = footer
                 val chunks = remember(surahNo) { flowChunks(surah.verses) }
-                LaunchedEffect(surahNo) {
+                LaunchedEffect(surahNo, jumpToken) {
                     val target = jumpTo.coerceIn(1, surah.verses.size)
                     val idx = chunks.indexOfFirst { target in it }
                     state.scrollToItem(if (target <= 1 || idx < 0) 0 else idx + 1)
@@ -347,8 +418,20 @@ private fun flowChunks(verses: List<String>, target: Int = 1500): List<IntRange>
 }
 
 @Composable
-private fun ReaderOptions(theme: ReaderTheme, size: Int, onTheme: (ReaderTheme) -> Unit, onSize: (Int) -> Unit) {
+private fun ReaderOptions(
+    theme: ReaderTheme,
+    size: Int,
+    onTheme: (ReaderTheme) -> Unit,
+    onSize: (Int) -> Unit,
+    bookmarkLabel: String,
+    onBookmark: () -> Unit,
+    onGoTo: () -> Unit,
+) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 2f.gridUnitsAsDp(), vertical = 0.5f.gridUnitsAsDp())) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            LightText(bookmarkLabel, LightTextVariant.Copy, modifier = Modifier.lightClickable(onClick = onBookmark).padding(vertical = 0.3f.gridUnitsAsDp()))
+            LightText("Go to…", LightTextVariant.Copy, modifier = Modifier.lightClickable(onClick = onGoTo).padding(vertical = 0.3f.gridUnitsAsDp()))
+        }
         SectionLabel("Background")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             ReaderTheme.entries.forEach { t ->
