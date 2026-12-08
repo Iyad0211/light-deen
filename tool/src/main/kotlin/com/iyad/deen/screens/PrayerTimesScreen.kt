@@ -1,5 +1,6 @@
 package com.iyad.deen.screens
 
+import com.iyad.deen.ui.DeenBaseScreen
 import android.Manifest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -41,12 +42,12 @@ class PrayerTimesViewModel(ctx: com.thelightphone.sdk.SealedLightContext) : Plac
 private val DATE_FMT = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
 
 class PrayerTimesScreen(sealedActivity: SealedLightActivity) :
-    LightScreen<Unit, PrayerTimesViewModel>(sealedActivity) {
+    DeenBaseScreen<PrayerTimesViewModel>(sealedActivity) {
     override val viewModelClass = PrayerTimesViewModel::class.java
     override fun createViewModel() = PrayerTimesViewModel(lightContext)
 
     @Composable
-    override fun Content() {
+    override fun Body() {
         val s by viewModel.settings.collectAsState()
         val now by viewModel.now.collectAsState()
         val locating by viewModel.locating.collectAsState()

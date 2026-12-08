@@ -1,5 +1,6 @@
 package com.iyad.deen.screens
 
+import com.iyad.deen.ui.DeenBaseScreen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,12 +60,12 @@ class AzkarViewModel(ctx: SealedLightContext, private val morning: Boolean) : Pl
 class AzkarScreen(
     private val sealedActivity: SealedLightActivity,
     private val morning: Boolean,
-) : LightScreen<Unit, AzkarViewModel>(sealedActivity) {
+) : DeenBaseScreen<AzkarViewModel>(sealedActivity) {
     override val viewModelClass = AzkarViewModel::class.java
     override fun createViewModel() = AzkarViewModel(lightContext, morning)
 
     @Composable
-    override fun Content() {
+    override fun Body() {
         val items by viewModel.items.collectAsState()
         val s by viewModel.settings.collectAsState()
         var index by remember { mutableIntStateOf(0) }

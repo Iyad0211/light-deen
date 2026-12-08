@@ -4,7 +4,7 @@ A quiet, offline companion built on the official [Light SDK](https://github.com/
 
 - **Qibla** — live compass needle with true-north correction and a click when you face the Kaaba. On a phone without a compass sensor it falls back to directions from the sun.
 - **Prayer times** — calculated on the phone from your GPS (or your Light dashboard default location), 12 calculation methods (chosen automatically by country), Hanafi/standard Asr, per-prayer minute adjustments.
-- **Prayer alerts** — exact-minute notifications for each prayer you switch on, with sound or vibrate-only, an optional early reminder, and optional morning/evening azkar reminders. Alerts keep working after a reboot.
+- **Prayer alerts** — uses LightOS 6.10 tool alerts: at each prayer you switch on, LightOS wakes the screen and brings Deen forward with a full-screen alert (prayer name in Arabic and English, vibration, optional chime) until you tap it. Optional early reminder and morning/evening azkar reminders. Alerts survive a reboot.
 - **Quran** — the complete Uthmani text in the Amiri Quran typeface, with Black, Light or Cream backgrounds, adjustable size, surah and juz index, and it remembers where you stopped.
 - **Azkar** — morning and evening adhkar from Hisn al-Muslim, one at a time with a tap counter, optional English, and sources.
 
@@ -14,20 +14,21 @@ Everything works offline. The tool never uses the network, and your location sta
 
 1. Download the latest `Deen-x.y.z.apk` from this repo's **Releases** page.
 2. Sideload it. Either:
-   - **ADB** (works today): enable Developer Options and USB debugging on the phone, connect it, then run
-     `adb install -r Deen-1.0.0.apk`. In LightOS, allow the tool in the tools settings; LightOS will warn that it is not Light-vetted.
+   - **ADB**: enable Developer Options and USB debugging on the phone, connect it, then run
+     `adb install -r Deen-x.y.z.apk` (or run `Install-Deen.bat`).
+3. **LightOS 6.10 and later:** LightOS now checks every tool. Deen is signed with the SDK's development key, not Light's, so set the phone's
+   **Allowed Tools** setting to **All Tools** (or add the development key fingerprint below as a developer key). Without that, LightOS refuses Deen's access to location and alerts.
    - **Tool Manager** (once Light rolls it out): turn on developer mode on the [Light dashboard](https://dashboard.thelightphone.com), open the Tool Manager, upload a text file containing the SDK development key fingerprint
      `B9C33E29B0CCAD2BFF11ACAB55F65A3C517EF4BC92CD9C77785366FA353D5F28` under *Developer Keys*, then upload the APK under *Upload Tools*. See `docs/sideloading`.
-3. Open **Deen**, allow location, and allow notifications in *Settings → Prayer alerts*.
+4. Open **Deen**, allow location, and allow notifications in *Settings → Prayer alerts*. *Send a test alert*, then lock the phone: it should wake with the alert.
 
 ## Why this is a fork of the Light SDK
 
-LightOS tools must be built with the Light SDK, which (as of 0.2.1) blocks direct access to phone sensors and to exact alarms. This repository is the SDK with a small, clearly marked extension in `sdk/client/src/main/kotlin/com/thelightphone/sdk/device/`:
+This repository is Light SDK 0.4.2 plus one small, clearly marked extension, because the SDK still has no compass API and tools may not read sensors themselves:
 
-- `LightCompass.kt` — rotation-vector compass headings, corrected to true north.
-- `LightAlerts.kt` — exact, doze-proof alarms that post notifications, re-armed after reboot.
+- `sdk/client/src/main/kotlin/com/thelightphone/sdk/device/LightCompass.kt` — rotation-vector compass headings, corrected to true north.
 
-The tool itself (`tool/`) still follows every SDK rule: no Context access, no reflection, only allow-listed permissions. Because of the extension, this build can't be submitted to Light's Tool Library as-is. If Light adds compass and alarm APIs, swap them in and delete those two files.
+Prayer alerts use the SDK's own alerts API (`capabilities = ["alerts"]`, `notifications.schedule`, `LightEntryPoint.onAlert`). The tool itself (`tool/`) follows every SDK rule. Because of the compass extension this build can't go into Light's Tool Library as is; if Light adds a compass API, switch to it and delete that one file.
 
 ## Build it yourself
 

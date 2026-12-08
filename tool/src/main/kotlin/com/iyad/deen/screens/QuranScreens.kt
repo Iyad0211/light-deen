@@ -1,5 +1,6 @@
 package com.iyad.deen.screens
 
+import com.iyad.deen.ui.DeenBaseScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -86,12 +87,12 @@ open class QuranViewModel(ctx: SealedLightContext) : PlaceViewModel(ctx) {
 /* ------------------------------------------------------------------ index */
 
 class QuranIndexScreen(sealedActivity: SealedLightActivity) :
-    LightScreen<Unit, QuranViewModel>(sealedActivity) {
+    DeenBaseScreen<QuranViewModel>(sealedActivity) {
     override val viewModelClass = QuranViewModel::class.java
     override fun createViewModel() = QuranViewModel(lightContext)
 
     @Composable
-    override fun Content() {
+    override fun Body() {
         val quran by viewModel.quran.collectAsState()
         val s by viewModel.settings.collectAsState()
         var byJuz by remember { mutableStateOf(false) }
@@ -178,13 +179,13 @@ class QuranReaderScreen(
     sealedActivity: SealedLightActivity,
     private val startSurah: Int,
     private val startAyah: Int,
-) : LightScreen<Unit, QuranReaderViewModel>(sealedActivity) {
+) : DeenBaseScreen<QuranReaderViewModel>(sealedActivity) {
     override val viewModelClass = QuranReaderViewModel::class.java
     override fun createViewModel() = QuranReaderViewModel(lightContext)
 
     @OptIn(FlowPreview::class)
     @Composable
-    override fun Content() {
+    override fun Body() {
         val quran by viewModel.quran.collectAsState()
         val s by viewModel.settings.collectAsState()
         var surahNo by remember { mutableStateOf(startSurah) }

@@ -1,5 +1,6 @@
 package com.iyad.deen.screens
 
+import com.iyad.deen.ui.DeenBaseScreen
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,14 +59,14 @@ private fun delta(a: Double, b: Double): Double {
 }
 
 class QiblaScreen(private val sealedActivity: SealedLightActivity) :
-    LightScreen<Unit, QiblaViewModel>(sealedActivity) {
+    DeenBaseScreen<QiblaViewModel>(sealedActivity) {
     override val viewModelClass = QiblaViewModel::class.java
     override fun createViewModel() = QiblaViewModel(lightContext)
 
     private val compass by lazy { LightCompass(sealedActivity) }
 
     @Composable
-    override fun Content() {
+    override fun Body() {
         val s by viewModel.settings.collectAsState()
         DeenScreen("Qibla", onBack = { goBack() }) {
             val settings = s ?: return@DeenScreen

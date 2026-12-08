@@ -1,5 +1,6 @@
 package com.iyad.deen.screens
 
+import com.iyad.deen.ui.DeenBaseScreen
 import android.Manifest
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,8 +27,7 @@ import com.iyad.deen.ui.ToggleRow
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SealedLightContext
-import com.thelightphone.sdk.device.LightAlert
-import com.thelightphone.sdk.device.LightAlerts
+import com.iyad.deen.core.scheduleTestAlert
 import com.thelightphone.sdk.rememberPermissionRequestLauncher
 import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
@@ -40,7 +40,7 @@ class SettingsViewModel(ctx: SealedLightContext) : PlaceViewModel(ctx)
 private val REMINDER_STEPS = listOf(0, 5, 10, 15, 20, 30)
 
 class SettingsScreen(sealedActivity: SealedLightActivity) :
-    LightScreen<Unit, SettingsViewModel>(sealedActivity) {
+    DeenBaseScreen<SettingsViewModel>(sealedActivity) {
     override val viewModelClass = SettingsViewModel::class.java
     override fun createViewModel() = SettingsViewModel(lightContext)
 
@@ -48,14 +48,14 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
     override fun willShow() { resumes++ }
 
     @Composable
-    override fun Content() {
+    override fun Body() {
         val s by viewModel.settings.collectAsState()
         val notifyPermission = rememberPermissionRequestLauncher(Manifest.permission.POST_NOTIFICATIONS)
         var notificationsOn by remember { mutableStateOf(true) }
         var exactOk by remember { mutableStateOf(true) }
         LaunchedEffect(resumes) {
-            notificationsOn = LightAlerts.notificationsEnabled(lightContext)
-            exactOk = LightAlerts.exactAlarmsAllowed(lightContext)
+            notificationsOn = lightContext.notifications.canPostNotifications()
+            exactOk = lightContext.notifications.canScheduleExactAlerts()
         }
 
         DeenScreen("Settings", onBack = { goBack() }) {
@@ -68,7 +68,7 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
                 if (!notificationsOn) {
                     MenuRow(
                         "Allow notifications",
-                        detail = "Needed for prayer alerts",
+                        detail = "Needed so LightOS can wake the screen for prayers",
                         variant = LightTextVariant.Copy,
                     ) { notifyPermission?.launch(); resumes++ }
                 }
@@ -79,12 +79,12 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
                         checked = st.alerts[p] == true,
                     ) { on -> set(true) { alert(p, on) } }
                 }
-                ToggleRow("Alert sound", detail = if (st.alertSound) "Sound and vibration" else "Vibrate only", checked = st.alertSound) { on ->
-                    set(true) { alertSound(on) }
+                ToggleRow("Alert chime", detail = if (st.alertSound) "Chime and vibration" else "Vibrate only", checked = st.alertSound) { on ->
+                    set { alertSound(on) }
                 }
                 MenuRow(
                     "Reminder before",
-                    detail = "An extra quiet alert before each prayer",
+                    detail = "An extra alert before each prayer",
                     variant = LightTextVariant.Copy,
                     trailing = if (st.reminderMinutes == 0) "Off" else "${st.reminderMinutes} min",
                 ) {
@@ -97,11 +97,13 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
                 ToggleRow("Evening azkar reminder", detail = "20 minutes after Asr", checked = st.eveningAzkarReminder) { on ->
                     set(true) { eveningAzkar(on) }
                 }
-                MenuRow("Send a test alert", variant = LightTextVariant.Copy) {
-                    LightAlerts.test(
-                        lightContext,
-                        LightAlert(System.currentTimeMillis(), "Test alert", "حان الآن موعد الصلاة", st.alertSound),
-                    )
+                MenuRow(
+                    "Send a test alert",
+                    detail = "Arrives in 10 seconds. Lock the phone to see it wake",
+                    variant = LightTextVariant.Copy,
+                ) {
+                    if (!notificationsOn) notifyPermission?.launch()
+                    runCatching { scheduleTestAlert(lightContext) }
                 }
                 if (!exactOk) {
                     LightText(
@@ -160,12 +162,12 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
 }
 
 class MethodScreen(sealedActivity: SealedLightActivity) :
-    LightScreen<Unit, SettingsViewModel>(sealedActivity) {
+    DeenBaseScreen<SettingsViewModel>(sealedActivity) {
     override val viewModelClass = SettingsViewModel::class.java
     override fun createViewModel() = SettingsViewModel(lightContext)
 
     @Composable
-    override fun Content() {
+    override fun Body() {
         val s by viewModel.settings.collectAsState()
         DeenScreen("Method", onBack = { goBack() }) {
             val st = s ?: return@DeenScreen
@@ -191,12 +193,12 @@ class MethodScreen(sealedActivity: SealedLightActivity) :
 }
 
 class AdjustScreen(sealedActivity: SealedLightActivity) :
-    LightScreen<Unit, SettingsViewModel>(sealedActivity) {
+    DeenBaseScreen<SettingsViewModel>(sealedActivity) {
     override val viewModelClass = SettingsViewModel::class.java
     override fun createViewModel() = SettingsViewModel(lightContext)
 
     @Composable
-    override fun Content() {
+    override fun Body() {
         val s by viewModel.settings.collectAsState()
         DeenScreen("Adjust minutes", onBack = { goBack() }) {
             val st = s ?: return@DeenScreen

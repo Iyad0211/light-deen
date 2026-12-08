@@ -1,5 +1,6 @@
 package com.iyad.deen.screens
 
+import com.iyad.deen.ui.DeenBaseScreen
 import android.Manifest
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,7 @@ import com.iyad.deen.core.Hijri
 import com.iyad.deen.core.PlaceFinder
 import com.iyad.deen.core.Prayer
 import com.iyad.deen.core.SettingsStore
+import com.iyad.deen.core.clearStaleAlerts
 import com.iyad.deen.core.ensureRefreshJob
 import com.iyad.deen.core.formatClock
 import com.iyad.deen.core.localDayTimes
@@ -108,6 +110,7 @@ class HomeViewModel(ctx: SealedLightContext) : PlaceViewModel(ctx) {
         viewModelScope.launch {
             ensureRefreshJob(ctx)
             refreshAlerts(ctx)
+            clearStaleAlerts(ctx)
         }
     }
 }
@@ -124,7 +127,7 @@ fun untilText(seconds: Long): String {
 }
 
 @InitialScreen
-class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeViewModel>(sealedActivity) {
+class HomeScreen(sealedActivity: SealedLightActivity) : DeenBaseScreen<HomeViewModel>(sealedActivity) {
     override val viewModelClass = HomeViewModel::class.java
     override fun createViewModel() = HomeViewModel(lightContext)
 
@@ -132,7 +135,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
     override fun willShow() { resumes++ }
 
     @Composable
-    override fun Content() {
+    override fun Body() {
         val s by viewModel.settings.collectAsState()
         val now by viewModel.now.collectAsState()
         val locating by viewModel.locating.collectAsState()
