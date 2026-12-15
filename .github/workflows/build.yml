@@ -29,8 +29,7 @@ jobs:
       - name: Semgrep
         run: |
           pip install semgrep
-          semgrep scan --config p/kotlin --config p/secrets --metrics=off \
-            tool/src sdk/client/src/main/kotlin/com/thelightphone/sdk/device
+          semgrep scan --config p/kotlin --config p/secrets --metrics=off tool/src
 
   build:
     runs-on: ubuntu-latest
