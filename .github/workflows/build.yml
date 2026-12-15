@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [personal]
   workflow_dispatch:
 
 permissions:
@@ -75,8 +75,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v${{ steps.apk.outputs.version }}-build${{ github.run_number }}"
+          TAG="v${{ steps.apk.outputs.version }}-personal-build${{ github.run_number }}"
           gh release create "$TAG" out/*.apk \
-            --title "Deen ${{ steps.apk.outputs.version }} (build ${{ github.run_number }})" \
+            --title "Deen ${{ steps.apk.outputs.version }} personal, live compass (build ${{ github.run_number }})" \
             --notes "Sideload onto a Light Phone III. See README for steps." \
             --target "${{ github.sha }}" --latest
