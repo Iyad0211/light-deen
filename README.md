@@ -22,17 +22,16 @@ Everything works offline. The tool never uses the network, and your location sta
      `B9C33E29B0CCAD2BFF11ACAB55F65A3C517EF4BC92CD9C77785366FA353D5F28` under *Developer Keys*, then upload the APK under *Upload Tools*. See `docs/sideloading`.
 4. Open **Deen**, allow location, and allow notifications in *Settings → Prayer alerts*. *Send a test alert*, then lock the phone: it should wake with the alert.
 
-## Why this is a fork of the Light SDK
+## Two versions
 
-This repository is Light SDK 0.4.2 plus one small, clearly marked extension, because the SDK still has no compass API and tools may not read sensors themselves:
+- **`main` — the Tool Library version.** Light SDK 0.4.4, unmodified; only `tool/` is Deen's code, which is all Light's builder compiles. Light SDK tools can't read the compass sensor yet, so the Qibla screen gives the bearing and finds it from the sun.
+- **`personal` — live compass.** The same tool plus one small, clearly marked SDK add-on (`sdk/client/.../device/LightCompass.kt`) for a live Qibla needle. Builds from this branch are published as releases and are what `Install-Deen.bat` installs. They're signed with the SDK development key, so they need **Allowed Tools → All Tools** on LightOS 6.10.
 
-- `sdk/client/src/main/kotlin/com/thelightphone/sdk/device/LightCompass.kt` — rotation-vector compass headings, corrected to true north.
-
-Prayer alerts use the SDK's own alerts API (`capabilities = ["alerts"]`, `notifications.schedule`, `LightEntryPoint.onAlert`). The tool itself (`tool/`) follows every SDK rule. Because of the compass extension this build can't go into Light's Tool Library as is; if Light adds a compass API, switch to it and delete that one file.
+When Light adds a compass API, `main` will switch to it and the two versions can merge.
 
 ## Build it yourself
 
-Pushing to `main` builds the APK with GitHub Actions and publishes a release. Locally: `./gradlew :tool:assembleDebug -DlightSdk.toolOnly=true` (JDK 17, Android SDK 36). Prayer-time tests: `./gradlew :tool:testDebugUnitTest -DlightSdk.toolOnly=true`.
+Pushing to `personal` builds the APK with GitHub Actions and publishes a release; pushing to `main` builds and tests the library version (debug and an unsigned, minified release build, as Light's builder makes it). Locally: `./gradlew :tool:assembleDebug -DlightSdk.toolOnly=true` (JDK 17, Android SDK 36). Prayer-time tests: `./gradlew :tool:testDebugUnitTest -DlightSdk.toolOnly=true`.
 
 ## Credits
 

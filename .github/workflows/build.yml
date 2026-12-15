@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: build-${{ github.ref }}
@@ -57,26 +57,20 @@ jobs:
       - name: Build APK
         run: ./gradlew :tool:assembleDebug -DlightSdk.toolOnly=true --stacktrace
 
-      - name: Name the APK
-        id: apk
+      - name: Release build, as Light's builder makes it (unsigned, minified)
+        run: ./gradlew :tool:assembleRelease -DlightSdk.toolOnly=true -DlightSdk.unsigned=true --stacktrace
+
+      - name: Name the APKs
         run: |
           VERSION=$(grep '^versionName' tool/lighttool.toml | cut -d'"' -f2)
           mkdir -p out
-          cp tool/build/outputs/apk/debug/*.apk "out/Deen-${VERSION}.apk"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          cp tool/build/outputs/apk/debug/*.apk "out/Deen-${VERSION}-library-debug.apk"
+          cp tool/build/outputs/apk/release/*.apk "out/Deen-${VERSION}-library-release-unsigned.apk"
           sha256sum out/*.apk
 
+      # main is what Light builds for the Tool Library; it publishes no release.
+      # Phone installs come from the personal branch's releases.
       - uses: actions/upload-artifact@v4
         with:
-          name: Deen-apk
+          name: Deen-library-apks
           path: out/*.apk
-
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="v${{ steps.apk.outputs.version }}-build${{ github.run_number }}"
-          gh release create "$TAG" out/*.apk \
-            --title "Deen ${{ steps.apk.outputs.version }} (build ${{ github.run_number }})" \
-            --notes "Sideload onto a Light Phone III. See README for steps." \
-            --target "${{ github.sha }}" --latest
